@@ -114,18 +114,21 @@ class MPU6500:
         sf = self._accel_sf
 
         data = self.i2c.read_data([_ACCEL_XOUT_H], 6)
+
         ax = (data[0] << 8) | data[1]
         ay = (data[2] << 8) | data[3]
         az = (data[4] << 8) | data[5]
 
+
         if ax > 32767:
             ax = ax - 65536
-        elif ay > 32767:
+        if ay > 32767:
             ay = ay - 65536
-        elif az > 32767:
+        if az > 32767:
             az = az - 65536
 
-        return [ax / so, ay / so, az / so]
+        
+        return [ax / so * sf, ay / so * sf, az / so * sf]
 
 
     def gyro(self):
@@ -144,9 +147,9 @@ class MPU6500:
 
         if gx > 32767:
             gx = gx - 65536
-        elif gy > 32767:
+        if gy > 32767:
             gy = gy - 65536
-        elif gz > 32767:
+        if gz > 32767:
             gz = gz - 65536
 
         return [gx / so * sf, gy / so * sf, gz / so * sf]
