@@ -37,11 +37,11 @@ tinyml_qpy/
 
 ## Current Status
 
-✅ **X/Y axis movements** - Working reliably with stable detection
-✅ **Memory management** - Buffer contamination issues resolved
-✅ **Real-time processing** - Timer-based architecture implemented
-✅ **Debounce system** - False positive prevention working
-📝 **Circular movements** - Currently under development
+- **X/Y axis movements** - Working reliably with stable detection
+- **Memory management** - Buffer contamination issues resolved
+- **Real-time processing** - Timer-based architecture implemented
+- **Debounce system** - False positive prevention working
+- **Circular movements** - Currently under development
 
 ## Usage
 
