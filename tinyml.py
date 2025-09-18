@@ -112,6 +112,7 @@ class TinyML_Utils:
                 List of inference tuples.
         '''
         if len(inference_tuples) <= max_tuples and time_diff >= max_t_diff:
+            print("Cleaning inference tuples")
             return []
         else:
             return inference_tuples
@@ -127,9 +128,10 @@ class TinyML:
             buffer: Collected data is stored in buffer.
     '''
     class __Config_:
-        TIME_DIFF=450 # ms
-        MIN_INF_TUPLES=9
-        CLEAN_MAX_TUPLES=9
+        TIME_DIFF=450 # MS -Adapted to Circular Movement (450ms)
+        MIN_INF_TUPLES=3 # 3 consecutive results (150ms with 50MS interval)
+
+        CLEAN_MAX_TUPLES=8
         CLEAN_MAX_TIME_DIFF=2000 # ms
 
     def __init__(self, freq, n_signals):
@@ -189,7 +191,7 @@ class TinyML:
             Returns:
                 True if buffer is larger than capacity - # of signals
         '''
-        return len(self.buffer) > self.capacity
+        return len(self.buffer) >= self.capacity
  
 
     def update_config(self, time_diff = __Config_.TIME_DIFF,
@@ -237,8 +239,18 @@ class TinyML:
                 acc: List of acceleration sensor reading values.
                 gyro: List of gyroscope sensor reading values.
         '''
-        while self.is_full():
+        # Count total new values
+        new_values_count = 0
+        if acc:
+            new_values_count += len(acc)
+        if gyro:
+            new_values_count += len(gyro)
+        
+        # Remove old values to make room for new ones
+        while len(self.buffer) + new_values_count > self.capacity:
             self.buffer.pop(0)
+        
+        # Add new values
         if acc:
             self.buffer.extend(acc)
         if gyro:
@@ -252,21 +264,41 @@ class TinyML:
 
         if len(self.buffer) == self.capacity:
             res = RandomForest.run(self.buffer)
-            print("Res:",res)
+            print("RandomForest result:", res)
             if res in [1,2,3]:
                 self.inference_tuples.append((now, res))
+                #print("Added to inference_tuples. Total:", len(self.inference_tuples))
+            else:
+                #print("Result 0 ignored (no gesture)")
+                pass
         
         time_diff = TinyML_Utils.get_time_diff(self.inference_tuples)
+        print("Inference tuples:", len(self.inference_tuples), "Time diff:", time_diff)
+
+        ''' 
+        # Agresivno čišćenje - obriši listu ako je stara više od 1000ms od prvog rezultata
+        if len(self.inference_tuples) > 0:
+            first_result_time = self.inference_tuples[0][0]
+            time_since_first = utime.ticks_diff(now, first_result_time)
+            if time_since_first >= 1000:
+                print("Clearing old inference data (1000ms timeout from first result)")
+                self.inference_tuples = []
+                time_diff = 0
+                return None
+        '''
+        
         result = TinyML_Utils.debounce(self.inference_tuples, time_diff, 
                                        TinyML.__Config_.MIN_INF_TUPLES, 
                                        TinyML.__Config_.TIME_DIFF)
         
         if result:
+            print("Debounce result:", result)
             self.inference_tuples = [] # cleans inference tuple buffer after inference
+            self.buffer = [] # clears main sensor data buffer after inference
+            print("Both buffers cleared after gesture detection")
         
         self.inference_tuples = TinyML_Utils.clean_inf_tuples(self.inference_tuples, time_diff,
                                                          TinyML.__Config_.CLEAN_MAX_TUPLES, 
                                                          TinyML.__Config_.CLEAN_MAX_TIME_DIFF)
         
         return result
-

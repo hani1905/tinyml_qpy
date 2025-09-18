@@ -5,41 +5,38 @@ except ImportError:
     from usr.tinyml import TinyML
     from usr.mpu6500 import MPU6500, I2C_NO
 
-import _thread
 import utime
+from machine import Timer
 
 tinyml = TinyML(50, 5)
 
 mpu6500 = MPU6500(I2C_NO)
 
-def read():
+def read_sensor(timer):
+    timestamp = utime.ticks_ms()
+    acc = mpu6500.acceleration()
+    gyro = mpu6500.gyro()
 
-    while True:
-        acc = mpu6500.acceleration()
+    #print('{} acc_x: {}, acc_y: {}, acc_z: {}, gyro_x: {}, gyro_y: {}, gyro_z: {}'.format(timestamp, acc[0], acc[1], acc[2], gyro[0], gyro[1], gyro[2]))
 
-        gyro = mpu6500.gyro()
+    tinyml.collect([acc[0], acc[1], acc[2]], [gyro[1], gyro[2]])
 
-        print('acc_x: {}, acc_y: {}, acc_z: {}, gyro_x: {}, gyro_y: {}'.format(acc[0], acc[1], acc[2], gyro[0], gyro[1]))
-
-        tinyml.collect([acc[0], acc[1], acc[2]], [gyro[1], gyro[2]])
-        utime.sleep_ms(10)
-
-def score():
-    while True:
-        score = tinyml.score()
-        if score:
-            print("***************************^-^***************************score:", score)
-        utime.sleep_ms(200)
-
-def read_sensor():
-    _thread.stack_size(4*1024)
-    _thread.start_new_thread(read, ())
-
-def run_score():
-    _thread.stack_size(2*1024)
-    _thread.start_new_thread(score, ())
-
+def check_score(timer):
+    score = tinyml.score()
+    print("Score:", score)
+    if score:
+        print("***************************^-^***************************score:", score)
 
 if __name__ == '__main__':
-    read_sensor()
-    run_score()
+    # Timer za čitanje senzora (20ms = 50Hz - usklađeno sa TinyML)
+    sensor_timer = Timer(0)
+    sensor_timer.start(period=20, mode=Timer.PERIODIC, callback=read_sensor)
+    
+    # Timer za proveru score-a (50ms = 20Hz)
+    score_timer = Timer(1)
+    score_timer.start(period=50, mode=Timer.PERIODIC, callback=check_score)
+    
+    print("TinyML system started with Timer-based approach")
+    print("Sensor reading: 50Hz (20ms), Score checking: 20Hz (50ms)")
+    print("Buffer capacity: 250 samples (1 second @ 50Hz)")
+    print("Debounce: 3 consecutive results in 600ms (optimized for circular gestures)")
